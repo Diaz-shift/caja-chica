@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#0C0C30" media="(prefers-color-scheme: dark)">
 <title>Diaz Finance · Anotar</title>
 <style>
-  /* Una sola columna pensada para el pulgar: qué fue (dictado o texto), foto opcional, botón grande.
+  /* Una sola columna pensada para el pulgar: qué fue (texto; se dicta con el teclado del teléfono), foto opcional, botón grande.
      Todos los campos van a 17px o más: Safari en iPhone hace zoom en cualquier campo de menos de 16px. */
   /* Misma paleta que el panel: Luster White · Jodhpur Tan · Aster Flower Blue · Habañero (acento) · Deep Space Royal · Deadly Depths */
   :root {
@@ -21,7 +21,7 @@
     --ink:#111144; --ink-2:#223382; --muted:#5E648F;
     --lime:#F98513; --lime-2:#E2740A; --lime-ink:#111144;
     --night:#111144; --night-ink:#F4F1EC;
-    --pos:#178A4C; --crit:#D93A3F; --warn:#B35E00; --rec:#E5484D;
+    --pos:#178A4C; --crit:#D93A3F; --warn:#B35E00;
     --font:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
     color-scheme:light;
   }
@@ -70,15 +70,12 @@
   textarea::placeholder { color:var(--muted); }
   .hint { font-size:14px; color:var(--muted); margin:6px 0 0; }
 
-  .tools { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tools { display:grid; gap:10px; }
   .tool {
     display:flex; align-items:center; justify-content:center; gap:8px; min-height:58px; border-radius:18px;
     border:1px solid var(--hair); background:var(--glass); font-size:17px; font-weight:600; cursor:pointer;
   }
   .tool svg { width:22px; height:22px; flex:none; }
-  .tool[aria-pressed="true"] { background:var(--rec); color:#fff; border-color:transparent; }
-  .tool[aria-pressed="true"] .dot { animation:latido 1s infinite; }
-  @keyframes latido { 50% { opacity:.35; } }
   input[type=file] { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 
   .foto { position:relative; border-radius:18px; overflow:hidden; border:1px solid var(--hair); }
@@ -127,15 +124,11 @@
       <label for="texto" class="hint" style="margin:0 0 6px;display:block">¿Qué fue? Monto, moneda y contexto</label>
       <textarea id="texto" name="texto" enterkeyhint="done"
         placeholder="Ej.: 15 mil bolos de cachapas con Yolis en La Castellana"></textarea>
-      <p class="hint" id="hintDictado">Para dictar, toca el micrófono del teclado.</p>
+      <p class="hint">Escribe o dicta con el micrófono del teclado.</p>
     </div>
   </form>
 
   <div class="tools">
-    <button type="button" class="tool" id="mic" aria-pressed="false" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      <span id="micTxt">Dictar</span>
-    </button>
     <label class="tool" for="foto" id="fotoBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       Foto o captura
@@ -175,33 +168,6 @@
   var TOKEN = h.get("k") || leer(K_TOKEN, "");
   if (!TOKEN) { $("setup").hidden = false; }
 
-  // ---- dictado del navegador cuando existe; si no, el micrófono del teclado
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, base = "";
-  if (SR) {
-    $("mic").hidden = false; $("hintDictado").hidden = true;
-  } else {
-    $("fotoBtn").style.gridColumn = "1 / -1";
-  }
-  $("mic").onclick = function () {
-    if (rec) { rec.stop(); return; }
-    try {
-      rec = new SR(); rec.lang = "es-VE"; rec.continuous = true; rec.interimResults = true;
-    } catch (e) { sinDictado(); return; }
-    base = $("texto").value ? $("texto").value.replace(/\s*$/, " ") : "";
-    rec.onresult = function (ev) {
-      var t = ""; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
-      $("texto").value = base + t; listo();
-    };
-    rec.onerror = function (ev) { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") sinDictado(); };
-    rec.onend = function () { rec = null; $("mic").setAttribute("aria-pressed", "false"); $("micTxt").textContent = "Dictar"; };
-    rec.start();
-    $("mic").setAttribute("aria-pressed", "true"); $("micTxt").innerHTML = '<span class="dot">●</span> Escuchando… toca para parar';
-  };
-  function sinDictado() {
-    rec = null; $("mic").hidden = true; $("fotoBtn").style.gridColumn = "1 / -1"; $("hintDictado").hidden = false;
-    $("texto").focus();
-  }
-
   // ---- foto: se reduce en el teléfono (lado mayor 1568 px, JPEG) para que suba rápido con mala señal
   $("foto").onchange = function () {
     var f = this.files && this.files[0]; if (!f) return;
@@ -227,7 +193,6 @@
   // ---- enviar (con cola si no hay señal)
   function uid() { return (crypto.randomUUID && crypto.randomUUID()) || Date.now().toString(36) + Math.random().toString(36).slice(2); }
   $("send").onclick = function () {
-    if (rec) rec.stop();
     var item = { id: uid(), token: TOKEN, texto: $("texto").value.trim(), foto: foto, cuando: new Date().toISOString() };
     $("texto").value = ""; foto = null; $("foto").value = ""; $("prev").hidden = true; listo();
     anotarReciente(item, "Enviando…", "");
