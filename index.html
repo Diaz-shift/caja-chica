@@ -722,6 +722,7 @@
                 nota:got > 0 && got < o.monto - 1 ? "adelantado " + usd(got, 0) + " de " + usd(o.monto, 0) : (o.nota || "") });
     });
     (dd.obligaciones || []).forEach(function (o) {
+      if ((o.pausa || []).indexOf(MES) >= 0) return;
       if (o.dia && o.tipo !== "cobro") {
         var d = Math.min(o.dia, N);
         var pag = movs.some(function (m) {
